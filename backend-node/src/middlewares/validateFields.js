@@ -11,7 +11,7 @@ export const validateFields = (req, res, next) => {
       return utils.jsonResponse(res, 'failed', `Field ${field} is required`);
     }
 
-    if (fieldValue.length > 8000) {
+    if (fieldValue.length > 512 * 1024) {
       return utils.jsonResponse(res, 'failed', `Field ${field} is too long`);
     }
   }

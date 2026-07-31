@@ -34,6 +34,19 @@ class TextController : Loggable, ControllerBase() {
         val jsonObject = parseJsonBody(session)
         val text = jsonObject["text"] ?: ""
 
+        if (text.length > 512 * 1024) {
+            return newFixedLengthResponse(
+                Response.Status.BAD_REQUEST,
+                MIME_JSON,
+                gson.toJson(
+                    ApiResponse(
+                        status = "failed",
+                        message = "Field text is too long",
+                    ),
+                ),
+            )
+        }
+
         log.info(
             """
             Saved:

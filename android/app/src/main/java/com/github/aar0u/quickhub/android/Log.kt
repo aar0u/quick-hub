@@ -40,17 +40,19 @@ object Log {
         _webView = wv
     }
 
+    fun clearWebView(wv: WebView) {
+        if (_webView === wv) _webView = null
+    }
+
     private fun getCurrentTimestamp(): String {
         val dateFormat = SimpleDateFormat("yy-MM-dd HH:mm:ss.SSS", Locale.getDefault())
         return dateFormat.format(Date())
     }
 
     private fun pushToWebView(text: String) {
-        _webView?.let { wv ->
-            val escaped = text.replace("\\", "\\\\").replace("'", "\\'").replace("\n", "\\n")
-            mainHandler.post {
-                wv.evaluateJavascript("onLogEntry('$escaped')", null)
-            }
+        val escaped = text.replace("\\", "\\\\").replace("'", "\\'").replace("\n", "\\n")
+        mainHandler.post {
+            _webView?.evaluateJavascript("onLogEntry('$escaped')", null)
         }
     }
 

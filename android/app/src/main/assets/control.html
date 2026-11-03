@@ -2,283 +2,197 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <style>
     :root {
-      --bg: #0d1117;
-      --surface: #161b22;
-      --border: #30363d;
-      --text: #e6edf3;
-      --text-dim: #7d8590;
-      --accent: #58a6ff;
-      --green: #3fb950;
-      --red: #f85149;
-      --orange: #d29922;
+      color-scheme: dark;
+      --bg: #101820;
+      --surface: #1a2730;
+      --border: #354650;
+      --text: #edf3f2;
+      --muted: #a5b6bb;
+      --accent: #73c9bb;
+      --warning: #efc77d;
+      --danger: #ffaaa2;
     }
-    * { margin: 0; padding: 0; box-sizing: border-box; }
+    * { box-sizing: border-box; }
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
-      background: var(--bg);
-      color: var(--text);
+      margin: 0;
       height: 100vh;
       height: 100dvh;
       display: flex;
       flex-direction: column;
+      background: var(--bg);
+      color: var(--text);
+      font: 14px/1.4 "Roboto", "Noto Sans", sans-serif;
       -webkit-tap-highlight-color: transparent;
-      user-select: none;
     }
-    
+    button { font: inherit; cursor: pointer; }
+    button:focus-visible, input:focus-visible + .toggle-track {
+      outline: 2px solid var(--accent);
+      outline-offset: 3px;
+    }
+    button:disabled { cursor: default; }
     .topbar {
       display: flex;
       align-items: center;
-      gap: 8px;
-      padding: 12px 16px;
-      flex-shrink: 0;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 16px 6px;
     }
-    .topbar h1 {
-      font-size: 14px;
-      font-weight: 600;
-      letter-spacing: -0.2px;
-    }
-    .status-dot {
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: var(--text-dim);
-      flex-shrink: 0;
-      transition: background 0.3s;
-    }
-    .status-dot.on { background: var(--green); box-shadow: 0 0 5px var(--green); }
-    .status-dot.busy { background: var(--orange); animation: pulse 1s infinite; }
-    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.4; } }
-    .topbar .status-text {
-      font-size: 11px;
-      color: var(--text-dim);
-      margin-left: auto;
-      font-variant-numeric: tabular-nums;
-    }
-    
+    h1 { margin: 0; font-size: 16px; font-weight: 650; letter-spacing: -0.3px; }
+    .status { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 12px; }
+    .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
+    .status-dot.on { background: var(--accent); }
+    .status-dot.busy { background: var(--warning); }
     .controls {
-      padding: 0 16px 8px;
       display: flex;
-      gap: 8px;
-      flex-shrink: 0;
+      align-items: stretch;
+      gap: 12px;
+      padding: 4px 16px 10px;
+      border-bottom: 1px solid var(--border);
     }
-    
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      flex: 1;
-      overflow: hidden;
+    .server-row {
       display: flex;
       flex-direction: column;
+      width: 24%;
+      min-width: 72px;
     }
-    .card-header {
-      padding: 6px 10px 4px;
-      font-size: 10px;
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.6px;
-      color: var(--text-dim);
-    }
-    
+    .section-title { font-size: 13px; font-weight: 600; }
     .btn-main {
-      display: flex;
-      align-items: center;
-      justify-content: center;
       width: 100%;
-      padding: 10px;
-      border: none;
-      border-radius: 7px;
-      font-size: 14px;
-      font-weight: 500;
-      cursor: pointer;
-      transition: all 0.15s;
-      color: #fff;
-      outline: none;
+      min-height: 40px;
+      flex: 1;
+      padding: 8px;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      background: var(--accent);
+      color: #102b29;
+      font-weight: 700;
     }
-    .btn-main:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
-    .btn-main:active { transform: scale(0.97); }
-    .btn-start { background: var(--green); }
-    .btn-start.running { background: var(--red); }
-    .btn-start:disabled { background: var(--border); color: var(--text-dim); pointer-events: none; }
-    
-    .toggle-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 6px 10px 8px;
+    .btn-main.running { border-color: #b77470; background: transparent; color: var(--danger); }
+    .btn-main:disabled { opacity: 0.55; }
+    .storage {
+      min-width: 0;
+      flex: 1;
     }
-    .toggle-label { font-size: 13px; }
-    .toggle {
-      position: relative;
-      width: 40px;
-      height: 22px;
-      flex-shrink: 0;
-    }
-    .toggle input { opacity: 0; width: 0; height: 0; position: absolute; }
-    .toggle-track {
-      position: absolute;
-      inset: 0;
-      background: var(--border);
-      border-radius: 11px;
-      transition: background 0.2s;
-      cursor: pointer;
-    }
+    .storage-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .toggle-row { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+    .toggle { position: relative; width: 42px; height: 24px; flex: none; }
+    .toggle input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; }
+    .toggle-track { position: absolute; inset: 0; border-radius: 12px; background: #52626a; pointer-events: none; }
     .toggle-track::after {
       content: '';
       position: absolute;
-      width: 16px;
-      height: 16px;
+      width: 18px;
+      height: 18px;
       left: 3px;
       top: 3px;
-      background: #fff;
       border-radius: 50%;
-      transition: transform 0.2s;
+      background: white;
+      transition: transform 0.15s;
     }
     .toggle input:checked + .toggle-track { background: var(--accent); }
-    .toggle input:checked + .toggle-track::after { transform: translateX(16px); }
-    .toggle input:focus-visible + .toggle-track { box-shadow: 0 0 0 2px var(--accent); }
-    
-    .path-btn {
+    .toggle input:checked + .toggle-track::after { transform: translateX(18px); background: #102b29; }
+    .toggle input:disabled + .toggle-track { opacity: 0.55; }
+    .path-box {
       display: flex;
       align-items: center;
-      justify-content: center;
-      gap: 5px;
-      width: 100%;
-      padding: 7px;
-      border: 1px dashed var(--border);
+      gap: 6px;
+      margin-top: 2px;
+    }
+    .path-btn, .log-clear {
+      border: 0;
       border-radius: 6px;
       background: transparent;
-      color: var(--text);
-      font-size: 12px;
-      cursor: pointer;
-      transition: all 0.15s;
-      outline: none;
-    }
-    .path-btn:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
-    .path-btn:active { background: var(--border); }
-    .path-btn:disabled { opacity: 0.3; pointer-events: none; }
-    .disabled-overlay .path-btn:disabled { opacity: 1; }
-    
-    .log-section {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      min-height: 0;
-      padding: 0 16px 16px;
-    }
-    .log-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 4px 0;
-    }
-    .log-header span {
-      font-size: 10px;
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.6px;
-      color: var(--text-dim);
-    }
-    .log-clear {
-      font-size: 11px;
       color: var(--accent);
-      background: none;
-      border: none;
-      cursor: pointer;
-      padding: 3px 6px;
-      border-radius: 4px;
-      outline: none;
+      font-size: 13px;
+      font-weight: 600;
     }
-    .log-clear:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
-    .log-clear:active { background: var(--surface); }
-    
+    .path-btn {
+      width: 100%;
+      min-width: 0;
+      min-height: 40px;
+      padding: 2px 0;
+      text-align: left;
+    }
+    .path-label { display: block; color: var(--muted); font-size: 11px; font-weight: 400; }
+    .path-value { display: block; margin-top: 1px; overflow-wrap: anywhere; font-size: 12px; line-height: 1.3; }
+    .path-btn:disabled { color: var(--text); opacity: 0.85; }
+    .path-btn:disabled .path-label { color: var(--muted); }
+    .storage-note { margin: 5px 0 0; color: var(--warning); font-size: 11px; }
+    .storage-note:empty { display: none; }
+    .log-section { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 16px 12px; }
+    .log-header { display: flex; justify-content: space-between; align-items: center; padding: 4px 0; }
+    .log-clear { min-height: 32px; padding: 4px 6px; }
     #log {
       flex: 1;
-      background: var(--surface);
+      min-height: 56px;
+      overflow-y: auto;
+      padding: 8px 10px;
       border: 1px solid var(--border);
       border-radius: 8px;
-      overflow-y: auto;
-      padding: 6px;
-      font-family: "SF Mono", "Cascadia Code", "Fira Code", Menlo, monospace;
-      font-size: 10px;
-      line-height: 1.5;
+      background: var(--surface);
+      color: var(--text);
+      font: 11px/1.55 "Roboto Mono", monospace;
+      user-select: text;
       -webkit-overflow-scrolling: touch;
     }
-    #log div {
-      padding: 1px 5px;
-      border-radius: 3px;
-      word-break: break-all;
+    #log div { padding: 2px 0; overflow-wrap: anywhere; }
+    #log div.error { color: var(--danger); }
+    @media (max-width: 340px) {
+      .topbar, .controls, .log-section { padding-left: 10px; padding-right: 10px; }
+      .server-row { min-width: 65px; }
+      .path-box { align-items: flex-start; }
     }
-    #log div:nth-child(even) { background: rgba(255,255,255,0.02); }
-    #log div.error { color: var(--red); background: rgba(248,81,73,0.1); }
-    
-    .disabled-overlay {
-      position: relative;
-    }
-    .disabled-overlay::after {
-      content: '';
-      position: absolute;
-      inset: 0;
-      background: var(--bg);
-      opacity: 0.5;
-      border-radius: 10px;
-      pointer-events: none;
-    }
+    @media (prefers-reduced-motion: reduce) { .toggle-track::after { transition: none; } }
   </style>
 </head>
 <body>
-  
-  <div class="topbar">
+  <header class="topbar">
     <h1>Quick Hub</h1>
-    <div id="statusDot" class="status-dot"></div>
-    <span id="statusText" class="status-text">Stopped</span>
-  </div>
-  
-  <div class="controls">
-    <div class="card" style="flex: 1.2;">
-      <div class="card-header">Server</div>
-      <div style="padding: 0 10px 10px; flex: 1; display: flex; justify-content: center;">
-        <button id="btnServer" class="btn-main btn-start" onclick="toggleServer()">Start</button>
+    <div class="status" role="status"><span id="statusDot" class="status-dot"></span><span id="statusText">Stopped</span></div>
+  </header>
+
+  <main class="controls">
+    <section class="server-row" aria-label="Server">
+      <button id="btnServer" class="btn-main" onclick="toggleServer()">Start</button>
+    </section>
+    <section class="storage" aria-label="Storage">
+      <div class="storage-heading">
+        <label class="toggle-row" for="toggleSd">
+          <span>SD Card</span>
+          <span class="toggle"><input type="checkbox" id="toggleSd" onchange="onToggleSd(this.checked)"><span class="toggle-track"></span></span>
+        </label>
       </div>
-    </div>
-    <div id="storageCard" class="card" style="flex: 2;">
-      <div class="card-header">Storage</div>
-      <div class="toggle-row">
-        <span class="toggle-label">SD Card</span>
-        <div class="toggle">
-          <input type="checkbox" id="toggleSd" onchange="onToggleSd(this.checked)">
-          <label class="toggle-track" for="toggleSd"></label>
-        </div>
-      </div>
-      <div style="padding: 0 10px 10px;">
-        <button id="btnFolder" class="path-btn" onclick="openFolderPicker()">
-          <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M1 3.5C1 2.67 1.67 2 2.5 2H6.29a1 1 0 0 1 .7.29L8.59 3.88a1 1 0 0 0 .7.29H13.5c.83 0 1.5.67 1.5 1.5v6.83c0 .83-.67 1.5-1.5 1.5h-11C2.17 14 1 13.33 1 12.5v-9Z" stroke="currentColor" stroke-width="1.2"/></svg>
-          Custom path
+      <div class="path-box">
+        <button id="btnFolder" class="path-btn" onclick="openFolderPicker()" aria-label="Choose a shared folder">
+          <span id="pathLabel" class="path-label">Shared folder</span>
+          <span id="pathValue" class="path-value">Choose a folder</span>
         </button>
       </div>
-    </div>
-  </div>
-  
-  <div class="log-section">
-    <div class="log-header">
-      <span>Log</span>
-      <button class="log-clear" onclick="clearLog()">Clear</button>
-    </div>
-    <div id="log"></div>
-  </div>
-  
+      <p id="storageNote" class="storage-note" role="status"></p>
+    </section>
+  </main>
+
+  <section class="log-section" aria-label="Log">
+    <div class="log-header"><div class="section-title">Log</div><button class="log-clear" onclick="clearLog()">Clear</button></div>
+    <div id="log" aria-live="polite"></div>
+  </section>
+
   <script>
     const btnServer = document.getElementById('btnServer');
     const btnFolder = document.getElementById('btnFolder');
-    const storageCard = document.getElementById('storageCard');
+    const toggleSd = document.getElementById('toggleSd');
     const statusDot = document.getElementById('statusDot');
     const statusText = document.getElementById('statusText');
+    const pathLabel = document.getElementById('pathLabel');
+    const pathValue = document.getElementById('pathValue');
+    const storageNote = document.getElementById('storageNote');
     const logEl = document.getElementById('log');
     const MAX_LOG = 300;
-    
+    let controlsLocked = false;
+
     function toggleServer() {
       btnServer.disabled = true;
       setControlsLocked(true);
@@ -286,29 +200,33 @@
     }
     function openFolderPicker() { Android.openFolderPicker(); }
     function onToggleSd(checked) { Android.onToggleSd(checked); }
-    
-    function setControlsLocked(locked, sdCardEnabled) {
-      storageCard.classList.toggle('disabled-overlay', locked);
-      document.getElementById('toggleSd').disabled = locked;
-      btnFolder.disabled = locked || sdCardEnabled;
+
+    function setControlsLocked(locked) {
+      controlsLocked = locked;
+      toggleSd.disabled = locked;
+      btnFolder.disabled = locked || toggleSd.checked || btnFolder.dataset.supported === 'false';
     }
-    
+
     function onServerStateChanged(running, busy) {
       btnServer.textContent = running ? 'Stop' : 'Start';
       btnServer.classList.toggle('running', running);
-      btnServer.disabled = false;
-      
-      setControlsLocked(running || busy, document.getElementById('toggleSd').checked);
-      
+      btnServer.disabled = busy;
+      setControlsLocked(running || busy);
       statusDot.className = 'status-dot' + (busy ? ' busy' : running ? ' on' : '');
-      statusText.textContent = busy ? 'Starting...' : running ? 'Running on :3006' : 'Stopped';
+      statusText.textContent = busy ? (running ? 'Stopping...' : 'Starting...') : running ? 'Running on :3006' : 'Stopped';
     }
-    
-    function onToggleStateChanged(checked) {
-      document.getElementById('toggleSd').checked = checked;
-      setControlsLocked(storageCard.classList.contains('disabled-overlay'), checked);
+
+    function onStorageStateChanged(checked, path, note, customFolderSupported) {
+      toggleSd.checked = checked;
+      pathLabel.textContent = checked ? 'SD Card' : 'Shared folder';
+      pathValue.textContent = path || (customFolderSupported === false ? 'No folder selected' : 'Choose a folder');
+      btnFolder.setAttribute('aria-label', path ? 'Change shared folder: ' + path : 'Choose a shared folder');
+      storageNote.textContent = note || '';
+      btnFolder.hidden = false;
+      btnFolder.dataset.supported = customFolderSupported === false ? 'false' : 'true';
+      setControlsLocked(controlsLocked);
     }
-    
+
     function onLogEntry(text) {
       const div = document.createElement('div');
       div.textContent = text;
@@ -317,7 +235,7 @@
       while (logEl.children.length > MAX_LOG) logEl.removeChild(logEl.firstChild);
       logEl.scrollTop = logEl.scrollHeight;
     }
-    
+
     function clearLog() { logEl.innerHTML = ''; }
   </script>
 </body>

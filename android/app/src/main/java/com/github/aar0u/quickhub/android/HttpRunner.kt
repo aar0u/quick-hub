@@ -2,7 +2,7 @@ package com.github.aar0u.quickhub.android
 
 import android.os.Handler
 import android.os.Looper
-import android.webkit.WebView
+import android.util.Log as AndroidLog
 import com.github.aar0u.quickhub.model.Config
 import com.github.aar0u.quickhub.service.HttpService
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -12,18 +12,26 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.io.File
 
 object HttpRunner {
+    @Volatile
     var isServerRunning = false
         private set
+    @Volatile
     var isBusy = false
 
     private var httpService: HttpService? = null
     private var serverCoroutine: Job? = null
     private val serverScope =
         CoroutineScope(Dispatchers.IO + SupervisorJob() + CoroutineExceptionHandler { _, exception ->
-            Log.e("ServerScope", "Coroutine error $exception")
+            isBusy = false
+            try {
+                Log.e("ServerScope", "Coroutine error $exception")
+            } catch (logException: Exception) {
+                AndroidLog.e("ServerScope", "Failed to log server error", logException)
+            } finally {
+                notifyServerState()
+            }
         })
 
     fun startServer(config: Config, listener: HttpService.CallBackListener) {
@@ -50,9 +58,8 @@ object HttpRunner {
     }
 
     private fun notifyServerState() {
-        val wv = Log.webView ?: return
         Handler(Looper.getMainLooper()).post {
-            wv.evaluateJavascript("onServerStateChanged($isServerRunning, $isBusy)", null)
+            Log.webView?.evaluateJavascript("onServerStateChanged($isServerRunning, $isBusy)", null)
         }
     }
 }

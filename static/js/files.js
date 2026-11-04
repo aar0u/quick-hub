@@ -1,4 +1,4 @@
-import { formatFileSize, escapeFilename } from './utils.js';
+import { formatFileSize, escapeFilename, errorMessage, isUnreachable } from './utils.js';
 import { checkFile, addFile, fetchList } from './api/fileApi.js';
 import { showToast, closeToastByKey, showError, showSuccess } from './toast.js';
 
@@ -21,7 +21,13 @@ async function updateList() {
       showError(result.message);
     }
 
-    elements.folder.textContent = result.data.folder ? ' - ' + result.data.folder : '';
+    // The folder shows in the header cell that is always there, so entering a folder moves nothing.
+    // Only the current folder is shown (…/ marks parents); the full path stays in the tooltip.
+    const levels = (result.data.folder || '').split('/').filter(Boolean);
+    elements.folder.textContent = levels.length
+      ? (levels.length > 1 ? '…/' : '/') + levels[levels.length - 1]
+      : 'Name';
+    elements.folder.title = levels.join('/');
     elements.fileList.innerHTML = '';
 
     result.data.files.forEach((file) => {
@@ -29,7 +35,7 @@ async function updateList() {
     });
   } catch (error) {
     console.error(error);
-    showError(error.message);
+    showError(errorMessage(error));
   }
 }
 
@@ -46,7 +52,9 @@ async function handleUpload() {
       if (checkResult.status === 'success') accepted.push(file);
       else showError(`${file.name}: ${checkResult.message}`);
     } catch (error) {
-      showError(`${file.name}: ${error.message}`);
+      // An unreachable server fails every file the same way, so report it once and stop.
+      if (isUnreachable(error)) return showError(errorMessage(error));
+      showError(`${file.name}: ${errorMessage(error)}`);
     }
   }
 
@@ -66,7 +74,11 @@ async function handleUpload() {
       uploaded++;
       if (accepted.length === 1) showSuccess(res.message);
     } catch (error) {
-      showError(`${file.name}: ${error.message}`);
+      if (isUnreachable(error)) {
+        closeToastByKey(UPLOAD_PROGRESS_TOAST_KEY);
+        return showError(errorMessage(error));
+      }
+      showError(`${file.name}: ${errorMessage(error)}`);
     }
     doneBytes += file.size;
   }

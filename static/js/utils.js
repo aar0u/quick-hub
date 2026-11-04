@@ -32,4 +32,13 @@ function escapeFilename(filename) {
     .replace(/\^/g, '%5E');
 }
 
-export { formatDate, formatFileSize, escapeFilename };
+// fetch() rejects with a TypeError ("Failed to fetch") and XHR with 'Network error' when the server is unreachable.
+function isUnreachable(error) {
+  return error instanceof TypeError || error.message === 'Network error';
+}
+
+function errorMessage(error) {
+  return isUnreachable(error) ? "Can't reach the server. Check the connection and try again." : error.message;
+}
+
+export { formatDate, formatFileSize, escapeFilename, errorMessage, isUnreachable };

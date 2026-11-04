@@ -29,7 +29,7 @@ export function showToast(message = '', options = {}) {
   toast.textContent = message;
 
   requestAnimationFrame(() => {
-    toast.classList.add('toast-show');
+    if (!toast.dataset.closing) toast.classList.add('toast-show');
   });
 
   const finalDuration = duration ?? (key ? 0 : TOAST_DURATION);
@@ -47,6 +47,14 @@ export function closeToastByKey(key) {
   const toast = container.querySelector(`[data-toast-key="${key}"]`);
   if (!toast) return;
 
+  // Detach the key so a later toast with the same key gets a fresh element, and mark it so a
+  // pending show frame does not re-show it (that left the progress toast stuck on fast uploads).
+  toast.dataset.closing = '1';
+  delete toast.dataset.toastKey;
+  if (!toast.classList.contains('toast-show')) {
+    toast.remove();
+    return;
+  }
   toast.classList.remove('toast-show');
   toast.addEventListener('transitionend', () => {
     toast.remove();

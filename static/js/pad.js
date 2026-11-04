@@ -1,4 +1,4 @@
-import { formatDate } from './utils.js';
+import { formatDate, errorMessage } from './utils.js';
 import { fetchList, addText } from './api/textApi.js';
 import { showInfo, showError, showSuccess } from './toast.js';
 
@@ -31,7 +31,7 @@ async function handleSave() {
     }
   } catch (error) {
     console.error(error);
-    showError(error.message);
+    showError(errorMessage(error));
   }
 }
 

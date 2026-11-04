@@ -1,9 +1,15 @@
-#fileList .parent-dir {
-  font-weight: bold;
+/* max-width 0 keeps a long folder name from widening the table; width 100% gives the column the slack. */
+#folder {
+  width: 100%;
+  max-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-#folder {
-  font-size: 0.8rem;
-  font-weight: 500;
-  font-style: italic;
+#fileList .parent-dir {
+  font-weight: 600;
+}
+
+#fileList td:nth-child(n + 2) {
+  color: var(--ink-soft);
 }

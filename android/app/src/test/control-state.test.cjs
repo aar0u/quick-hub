@@ -17,6 +17,12 @@ function element(id) {
       className: '',
       dataset: {},
       setAttribute(name, value) { this[name] = value; },
+      focus() { page.document.activeElement = this; },
+      listeners: {},
+      addEventListener(name, fn) { this.listeners[name] = fn; },
+      scrollTop: 0,
+      clientHeight: 100,
+      scrollHeight: 500,
       classList: {
         toggle(name, value) { value ? classes.add(name) : classes.delete(name); },
         contains(name) { return classes.has(name); },
@@ -26,8 +32,41 @@ function element(id) {
   return elements.get(id);
 }
 
-const page = vm.createContext({ document: { getElementById: element } });
+const documentListeners = {};
+const page = vm.createContext({
+  document: {
+    getElementById: element,
+    activeElement: null,
+    documentElement: { dataset: {} },
+    addEventListener(name, fn) { documentListeners[name] = fn; },
+  },
+});
 vm.runInContext(script, page);
+
+// D-pad scrolling of the log: scroll while there is room, release the key at either end.
+{
+  const log = element('log');
+  const press = (keyCode) => { let prevented = false; log.listeners.keydown({ keyCode, preventDefault() { prevented = true; } }); return prevented; };
+  assert.equal(press(38), false, 'up at the top leaves the key for focus movement');
+  assert.equal(press(40), true);
+  assert.equal(log.scrollTop, 60);
+  assert.equal(press(38), true);
+  assert.equal(log.scrollTop, 0);
+  log.scrollTop = 400;
+  assert.equal(press(40), false, 'down at the bottom leaves the key for focus movement');
+  assert.equal(press(13), false, 'other keys are ignored');
+  log.scrollTop = 0;
+}
+
+// With nothing focused, a state change must give the Start/Stop button D-pad focus; an existing focus is kept.
+page.onServerStateChanged(false, false);
+assert.equal(page.document.activeElement, element('btnServer'));
+page.document.activeElement = element('toggleSd');
+page.onServerStateChanged(true, false);
+assert.equal(page.document.activeElement, element('toggleSd'));
+page.document.activeElement = null;
+page.onServerStateChanged(false, true);
+assert.equal(page.document.activeElement, null);
 
 for (const running of [false, true]) {
   for (const busy of [false, true]) {
@@ -39,7 +78,6 @@ for (const running of [false, true]) {
       assert.equal(element('btnFolder').disabled, running || busy || storage);
       assert.equal(element('btnServer').disabled, busy);
       assert.equal(element('btnServer').textContent, running ? 'Stop' : 'Start');
-      assert.equal(element('pathLabel').textContent, storage ? 'SD Card' : 'Shared folder');
       assert.equal(element('pathValue').textContent, storage ? '/storage/emulated/0' : '/storage/emulated/0/Download');
       assert.equal(element('btnFolder')['aria-label'], 'Change shared folder: ' + element('pathValue').textContent);
       assert.equal(element('statusText').textContent, busy ? (running ? 'Stopping...' : 'Starting...') : running ? 'Running on :3006' : 'Stopped');
@@ -101,3 +139,49 @@ page.onServerStateChanged(true, false);
 page.onStorageStateChanged(false, '/storage/emulated/0/<folder>');
 assert.equal(element('pathValue').textContent, '/storage/emulated/0/<folder>');
 assert.equal(element('btnFolder').disabled, true);
+
+// Back key: handled by the page only when a key (D-pad) moved focus into the log; touch keeps the normal Back.
+{
+  const calls = [];
+  page.Android = { setBackToControls(on) { calls.push(on); } };
+  const log = element('log');
+  const input = () => page.document.documentElement.dataset.input;
+  assert.equal(input(), 'keys', 'without a touch screen (a TV box) the focus highlight is on from the start');
+  documentListeners.touchstart();
+  assert.equal(input(), 'touch', 'a tap switches the highlight off');
+  documentListeners.keydown();
+  assert.equal(input(), 'keys', 'a key switches it back on');
+  documentListeners.touchstart();
+  documentListeners.focusin({ target: log });
+  documentListeners.keydown();
+  documentListeners.focusin({ target: log });
+  documentListeners.focusin({ target: element('btnServer') });
+  documentListeners.touchstart();
+  documentListeners.focusin({ target: log });
+  assert.deepEqual(calls, [false, true, false, false]);
+  element('btnServer').disabled = true;
+  page.focusServerButton();
+  assert.equal(calls.at(-1), false, 'a disabled Start/Stop cannot take focus, so Back must exit normally');
+  element('btnServer').disabled = false;
+  page.focusServerButton();
+  assert.equal(page.document.activeElement, element('btnServer'));
+
+  const entries = [];
+  page.onLogEntry = (text) => entries.push(text);
+  page.onLogHistory(['first', 'second']);
+  assert.deepEqual(entries, ['first', 'second']);
+}
+
+// A device with a touch screen (asked from the app) starts in touch mode and takes no initial focus.
+{
+  const documentElement = { dataset: {} };
+  const phone = vm.createContext({
+    Android: { hasTouchScreen: () => true },
+    document: { getElementById: element, activeElement: null, documentElement, addEventListener() {} },
+  });
+  vm.runInContext(script, phone);
+  page.document.activeElement = null;
+  phone.onServerStateChanged(false, false);
+  assert.equal(documentElement.dataset.input, 'touch');
+  assert.equal(page.document.activeElement, null, 'no automatic focus on a phone');
+}

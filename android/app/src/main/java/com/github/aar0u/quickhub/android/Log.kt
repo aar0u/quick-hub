@@ -12,6 +12,7 @@ import ch.qos.logback.core.AppenderBase
 import org.json.JSONObject
 import org.slf4j.LoggerFactory
 import java.io.File
+import java.io.RandomAccessFile
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -35,6 +36,21 @@ object Log {
             logFile.writeText("Log cleared on ${getCurrentTimestamp()}\n")
         }
         i(this::class.simpleName, "LogFile: $logFile")
+    }
+
+    /** Last lines of the log file, for a page that was just opened and has nothing on screen. */
+    @Synchronized
+    fun recentLines(max: Int = MAX_LOG): List<String> {
+        if (!::logFile.isInitialized || !logFile.exists()) return emptyList()
+        return RandomAccessFile(logFile, "r").use { file ->
+            // Only the tail is read: the file can be several MB.
+            val start = maxOf(0L, file.length() - 64 * 1024)
+            file.seek(start)
+            val bytes = ByteArray((file.length() - start).toInt()).also { file.readFully(it) }
+            val lines = String(bytes, Charsets.UTF_8).lines().filter { it.isNotEmpty() }
+            // The first line of a mid-file read is usually cut off.
+            (if (start > 0) lines.drop(1) else lines).takeLast(max)
+        }
     }
 
     fun setWebView(wv: WebView) {

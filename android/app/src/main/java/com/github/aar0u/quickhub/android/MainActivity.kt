@@ -2,6 +2,7 @@ package com.github.aar0u.quickhub.android
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -19,6 +20,7 @@ import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
@@ -27,6 +29,7 @@ import com.github.aar0u.quickhub.android.HttpRunner.isBusy
 import com.github.aar0u.quickhub.android.HttpRunner.isServerRunning
 import com.github.aar0u.quickhub.model.Config
 import com.github.aar0u.quickhub.service.HttpService
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.InputStream
@@ -47,6 +50,13 @@ class MainActivity : ComponentActivity() {
     private lateinit var permissionLauncher: ActivityResultLauncher<Array<String>>
     private lateinit var notificationLauncher: ActivityResultLauncher<String>
 
+    // Enabled by the page while a D-pad has focus in the log: Back then returns to Start/Stop instead of exiting.
+    private val backToControls = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() {
+            webView.evaluateJavascript("focusServerButton()", null)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         Log.init(this)
 
@@ -60,6 +70,7 @@ class MainActivity : ComponentActivity() {
 
         Log.setWebView(webView)
         initLaunchers()
+        onBackPressedDispatcher.addCallback(this, backToControls)
         initWebView()
     }
 
@@ -71,6 +82,7 @@ class MainActivity : ComponentActivity() {
             override fun onPageFinished(view: WebView, url: String) {
                 super.onPageFinished(view, url)
                 if (url == "file:///android_asset/control.html") {
+                    view.evaluateJavascript("onLogHistory(${JSONArray(Log.recentLines())})", null)
                     syncStorageView(view)
                     view.evaluateJavascript("onServerStateChanged($isServerRunning, $isBusy)", null)
                 }
@@ -79,6 +91,8 @@ class MainActivity : ComponentActivity() {
         webView.webChromeClient = WebChromeClient()
         webView.addJavascriptInterface(Bridge(), "Android")
         webView.loadUrl("file:///android_asset/control.html")
+        // Without this a D-pad remote sends keys to nothing on TV boxes.
+        webView.requestFocus()
     }
 
     private fun initLaunchers() {
@@ -141,9 +155,14 @@ class MainActivity : ComponentActivity() {
         val power = getSystemService(Context.POWER_SERVICE) as PowerManager
         if (power.isIgnoringBatteryOptimizations(packageName) || sharedPreferences.getBoolean("batteryPromptShown", false)) return
         sharedPreferences.edit().putBoolean("batteryPromptShown", true).apply()
-        startActivity(
-            Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).setData(Uri.parse("package:$packageName"))
-        )
+        // TV boxes often ship without this settings screen.
+        try {
+            startActivity(
+                Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).setData(Uri.parse("package:$packageName"))
+            )
+        } catch (_: ActivityNotFoundException) {
+            Log.i(tag, "Battery optimization settings are not available on this device")
+        }
     }
 
     private fun requestStoragePermissions() {
@@ -257,6 +276,12 @@ class MainActivity : ComponentActivity() {
 
         @JavascriptInterface
         fun onToggleSd(checked: Boolean) = mainHandler.post { updateToggleState(checked) }
+
+        @JavascriptInterface
+        fun hasTouchScreen() = packageManager.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN)
+
+        @JavascriptInterface
+        fun setBackToControls(enabled: Boolean) = mainHandler.post { backToControls.isEnabled = enabled }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

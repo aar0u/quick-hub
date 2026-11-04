@@ -14,6 +14,7 @@
       --muted: #97a19b;
       --accent: #3fbf9f;
       --accent-ink: #08201a;
+      --accent-bright: #a9f0dc;
       --warning: #efc77d;
       --danger: #e5675a;
       --radius: 6px;
@@ -31,41 +32,50 @@
       -webkit-tap-highlight-color: transparent;
     }
     button { font: inherit; cursor: pointer; }
-    button:focus-visible, input:focus-visible + .toggle-track {
-      outline: 2px solid var(--accent);
-      outline-offset: 3px;
-    }
+    /* The TV box ships WebView 66, which has no :focus-visible, flex gap, inset or overflow-wrap:anywhere. */
     button:disabled { cursor: default; }
+    /* Focus is shown by a color change, and only while a D-pad or keyboard is in use (data-input="keys"),
+       so a tap on a phone never leaves a highlight behind. */
+    button:focus, #log:focus { outline: none; }
+    [data-input="keys"] .btn-main:focus { background: var(--accent-bright); }
+    [data-input="keys"] .btn-main.running:focus { background: var(--danger); color: var(--accent-ink); }
+    [data-input="keys"] .toggle:focus { filter: brightness(1.7); }
+    [data-input="keys"] .path-btn:focus,
+    [data-input="keys"] .log-clear:focus { background: var(--accent); color: var(--accent-ink); }
+    [data-input="keys"] #log:focus { background: #27312d; }
     .topbar {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
       padding: 10px 16px 6px;
     }
     h1 { margin: 0; font-size: 16px; font-weight: 650; letter-spacing: -0.3px; }
-    .status { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 12px; }
-    .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
+    .status { display: flex; align-items: center; color: var(--muted); font-size: 12px; }
+    .status-dot { width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; background: var(--muted); }
     .status-dot.on { background: var(--accent); }
     .status-dot.busy { background: var(--warning); }
     .controls {
       display: flex;
+      justify-content: flex-end;
       align-items: stretch;
-      gap: 12px;
       padding: 4px 16px 10px;
       border-bottom: 1px solid var(--border);
     }
     .server-row {
       display: flex;
       flex-direction: column;
+      flex: none;
+      align-self: flex-start;
       width: 24%;
       min-width: 72px;
+      max-width: 200px;
     }
     .section-title { font-size: 13px; font-weight: 600; }
+    /* Fixed size: the button must not grow when the storage text next to it wraps. */
     .btn-main {
       width: 100%;
-      min-height: 40px;
-      flex: 1;
+      height: 66px;
+      flex: none;
       padding: 8px;
       border: 1px solid transparent;
       border-radius: var(--radius);
@@ -77,14 +87,28 @@
     .btn-main:disabled { opacity: 0.55; }
     .storage {
       min-width: 0;
-      flex: 1;
+      flex: 0 1 auto;
+      margin-right: 12px;
+      text-align: right;
     }
-    .storage-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-    .toggle-row { display: flex; align-items: center; gap: 10px; font-size: 13px; }
-    .toggle { position: relative; width: 42px; height: 24px; flex: none; }
-    .toggle input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; }
-    .toggle-track { position: absolute; inset: 0; border-radius: 12px; background: #4a5450; pointer-events: none; }
-    .toggle-track::after {
+    /* Everything in this group is right-aligned, so its right edge stays next to Start/Stop and longer text
+       grows to the left instead of moving the switch. */
+    .storage-heading { display: flex; justify-content: flex-end; align-items: center; }
+    .toggle-row { display: flex; align-items: center; font-size: 13px; }
+    /* A button, not a hidden checkbox: the TV's D-pad skipped the invisible input and could not select it. */
+    .toggle {
+      position: relative;
+      width: 42px;
+      min-width: 0;
+      height: 24px;
+      flex: none;
+      margin-left: 10px;
+      padding: 0;
+      border: 0;
+      border-radius: 12px;
+      background: #4a5450;
+    }
+    .toggle::after {
       content: '';
       position: absolute;
       width: 18px;
@@ -95,13 +119,12 @@
       background: white;
       transition: transform 0.15s;
     }
-    .toggle input:checked + .toggle-track { background: var(--accent); }
-    .toggle input:checked + .toggle-track::after { transform: translateX(18px); background: var(--accent-ink); }
-    .toggle input:disabled + .toggle-track { opacity: 0.55; }
+    .toggle[aria-checked="true"] { background: var(--accent); }
+    .toggle[aria-checked="true"]::after { transform: translateX(18px); background: var(--accent-ink); }
+    .toggle:disabled { opacity: 0.55; }
     .path-box {
       display: flex;
       align-items: center;
-      gap: 6px;
       margin-top: 2px;
     }
     .path-btn, .log-clear {
@@ -117,12 +140,10 @@
       min-width: 0;
       min-height: 40px;
       padding: 2px 0;
-      text-align: left;
+      text-align: right;
     }
-    .path-label { display: block; color: var(--muted); font-size: 11px; font-weight: 400; }
-    .path-value { display: block; margin-top: 1px; overflow-wrap: anywhere; font-size: 12px; line-height: 1.3; }
+    .path-value { display: block; margin-top: 1px; overflow-wrap: break-word; font-size: 12px; line-height: 1.3; }
     .path-btn:disabled { color: var(--text); opacity: 0.85; }
-    .path-btn:disabled .path-label { color: var(--muted); }
     .storage-note { margin: 5px 0 0; color: var(--warning); font-size: 11px; }
     .storage-note:empty { display: none; }
     .log-section { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 16px 12px; }
@@ -141,14 +162,14 @@
       user-select: text;
       -webkit-overflow-scrolling: touch;
     }
-    #log div { padding: 2px 0; overflow-wrap: anywhere; }
+    #log div { padding: 2px 0; overflow-wrap: break-word; }
     #log div.error { color: var(--danger); }
     @media (max-width: 340px) {
       .topbar, .controls, .log-section { padding-left: 10px; padding-right: 10px; }
       .server-row { min-width: 65px; }
       .path-box { align-items: flex-start; }
     }
-    @media (prefers-reduced-motion: reduce) { .toggle-track::after { transition: none; } }
+    @media (prefers-reduced-motion: reduce) { .toggle::after { transition: none; } }
   </style>
 </head>
 <body>
@@ -158,29 +179,29 @@
   </header>
 
   <main class="controls">
-    <section class="server-row" aria-label="Server">
-      <button id="btnServer" class="btn-main" onclick="toggleServer()">Start</button>
-    </section>
     <section class="storage" aria-label="Storage">
       <div class="storage-heading">
-        <label class="toggle-row" for="toggleSd">
-          <span>SD Card</span>
-          <span class="toggle"><input type="checkbox" id="toggleSd" onchange="onToggleSd(this.checked)"><span class="toggle-track"></span></span>
-        </label>
+        <div class="toggle-row">
+          <span id="sdLabel">SD Card</span>
+          <button id="toggleSd" class="toggle" role="switch" aria-checked="false" aria-labelledby="sdLabel" onclick="onToggleSd(!toggleSd.checked)"></button>
+        </div>
       </div>
       <div class="path-box">
         <button id="btnFolder" class="path-btn" onclick="openFolderPicker()" aria-label="Choose a shared folder">
-          <span id="pathLabel" class="path-label">Shared folder</span>
           <span id="pathValue" class="path-value">Choose a folder</span>
         </button>
       </div>
       <p id="storageNote" class="storage-note" role="status"></p>
     </section>
+    <!-- On the right, above Clear, so the main actions share one edge. -->
+    <section class="server-row" aria-label="Server">
+      <button id="btnServer" class="btn-main" onclick="toggleServer()">Start</button>
+    </section>
   </main>
 
   <section class="log-section" aria-label="Log">
     <div class="log-header"><div class="section-title">Log</div><button class="log-clear" onclick="clearLog()">Clear</button></div>
-    <div id="log" aria-live="polite"></div>
+    <div id="log" aria-live="polite" tabindex="0"></div>
   </section>
 
   <script>
@@ -189,12 +210,16 @@
     const toggleSd = document.getElementById('toggleSd');
     const statusDot = document.getElementById('statusDot');
     const statusText = document.getElementById('statusText');
-    const pathLabel = document.getElementById('pathLabel');
     const pathValue = document.getElementById('pathValue');
     const storageNote = document.getElementById('storageNote');
     const logEl = document.getElementById('log');
     const MAX_LOG = 300;
     let controlsLocked = false;
+    // A touch screen means a phone or tablet: no initial focus and no focus highlight until a key is pressed.
+    // A TV box has no touch, so Start/Stop is focused and highlighted from the start for the D-pad.
+    // Asked from the app: WebView defines ontouchstart even on a TV, so the page cannot tell by itself.
+    const hasTouch = typeof Android !== 'undefined' && Android.hasTouchScreen();
+    document.documentElement.dataset.input = hasTouch ? 'touch' : 'keys';
 
     function toggleServer() {
       btnServer.disabled = true;
@@ -217,11 +242,13 @@
       setControlsLocked(running || busy);
       statusDot.className = 'status-dot' + (busy ? ' busy' : running ? ' on' : '');
       statusText.textContent = busy ? (running ? 'Stopping...' : 'Starting...') : running ? 'Running on :3006' : 'Stopped';
+      // A disabled button drops D-pad focus, which would leave a remote with nothing selected.
+      if (!hasTouch && !busy && (!document.activeElement || document.activeElement === document.body)) btnServer.focus();
     }
 
     function onStorageStateChanged(checked, path, note, customFolderSupported) {
       toggleSd.checked = checked;
-      pathLabel.textContent = checked ? 'SD Card' : 'Shared folder';
+      toggleSd.setAttribute('aria-checked', String(checked));
       pathValue.textContent = path || (customFolderSupported === false ? 'No folder selected' : 'Choose a folder');
       btnFolder.setAttribute('aria-label', path ? 'Change shared folder: ' + path : 'Choose a shared folder');
       storageNote.textContent = note || '';
@@ -240,6 +267,32 @@
     }
 
     function clearLog() { logEl.innerHTML = ''; }
+
+    // The app sends the saved log lines again when it reopens, since this page starts empty.
+    function onLogHistory(lines) { lines.forEach(onLogEntry); }
+
+    // Back from the log goes to Start/Stop instead of leaving the app. Only for key (D-pad) use: after a touch,
+    // Back keeps its normal meaning.
+    const usingKeys = () => document.documentElement.dataset.input === 'keys';
+    const setInput = (mode) => { document.documentElement.dataset.input = mode; };
+    document.addEventListener('keydown', () => setInput('keys'));
+    document.addEventListener('touchstart', () => setInput('touch'));
+    document.addEventListener('mousedown', () => setInput('touch'));
+    document.addEventListener('focusin', (e) => Android.setBackToControls(usingKeys() && e.target === logEl));
+    function focusServerButton() {
+      if (btnServer.disabled) { Android.setBackToControls(false); return; }
+      btnServer.focus();
+    }
+
+    // D-pad up/down scroll the focused log. At the first or last line the key is left alone so focus can move on.
+    logEl.addEventListener('keydown', (e) => {
+      const step = e.keyCode === 40 ? 60 : e.keyCode === 38 ? -60 : 0;
+      if (!step) return;
+      const atEdge = step < 0 ? logEl.scrollTop <= 0 : logEl.scrollTop + logEl.clientHeight >= logEl.scrollHeight - 1;
+      if (atEdge) return;
+      logEl.scrollTop += step;
+      e.preventDefault();
+    });
   </script>
 </body>
 </html>

@@ -15,7 +15,6 @@ import java.io.File
 import java.io.RandomAccessFile
 import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
-import java.nio.file.Files
 import java.nio.file.Paths
 import java.time.LocalDateTime
 
@@ -214,7 +213,7 @@ class FileController(private val config: Config) : Loggable, ControllerBase() {
             )
         }
 
-        val mimeType = Files.probeContentType(file.toPath()) ?: MIME_STREAM
+        val mimeType = FileUtils.mimeType(file.name)
         val response = newChunkedResponse(NanoHTTPD.Response.Status.OK, mimeType, null)
 
         if (rangeHeader == null) {

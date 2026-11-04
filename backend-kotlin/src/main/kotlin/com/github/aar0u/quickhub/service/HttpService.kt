@@ -3,14 +3,13 @@ package com.github.aar0u.quickhub.service
 import com.github.aar0u.quickhub.controller.FileController
 import com.github.aar0u.quickhub.controller.TextController
 import com.github.aar0u.quickhub.model.Config
+import com.github.aar0u.quickhub.util.FileUtils
 import com.github.aar0u.quickhub.util.NetworkUtils
 import fi.iki.elonen.NanoHTTPD
 import org.slf4j.LoggerFactory
 import java.io.File
 import java.io.InputStream
 import java.lang.Thread.sleep
-import java.nio.file.Files
-import java.nio.file.Paths
 
 class HttpService(private val config: Config, private val listener: CallBackListener? = null) :
     NanoHTTPD(config.host, config.port) {
@@ -114,7 +113,7 @@ class HttpService(private val config: Config, private val listener: CallBackList
                 "404 Not Found",
             )
         }
-        val contentType = Files.probeContentType(Paths.get(path)) ?: "application/octet-stream"
+        val contentType = FileUtils.mimeType(path)
 
         return newFixedLengthResponse(
             Response.Status.OK,

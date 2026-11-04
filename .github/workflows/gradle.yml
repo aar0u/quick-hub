@@ -84,6 +84,9 @@ jobs:
       - name: Decode keystore
         run: echo "${{ vars.BASE64_RELEASE_JKS }}" | base64 -d > app/release.jks
 
+      - name: Unit tests
+        run: ./gradlew testDebugUnitTest
+
       - name: Build with Gradle
         run: |
           ls -lR ~/.m2/repository/com/github/aar0u/quick-hub

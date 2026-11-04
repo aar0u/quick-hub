@@ -96,7 +96,7 @@ class MainActivity : ComponentActivity() {
                 } else {
                     storageMessage = null
                     Log.i(tag, "Root folder: $folderPath")
-                    setSelectedPath(folderPath)
+                    selectPath(folderPath)
                 }
             }
             syncStorageView()
@@ -146,22 +146,24 @@ class MainActivity : ComponentActivity() {
 
     private fun updateToggleState(isChecked: Boolean) {
         storageMessage = null
-        if (isChecked && !checkStoragePermissions()) {
-            pathBeforePermissionRequest = selectedPath
-            setSelectedPath(storageRoot)
-            syncStorageView()
-            requestStoragePermissions()
-            return
-        }
-        when {
-            !isChecked -> setSelectedPath(null)
-            else -> setSelectedPath(storageRoot)
-        }
+        if (isChecked) selectPath(storageRoot) else setSelectedPath(sharedPreferences.getString("customPath", null))
         syncStorageView()
     }
 
+    // Any shared path needs all-files access on Android 11+ (and legacy permissions before), not only the storage root.
+    private fun selectPath(path: String) {
+        if (!checkStoragePermissions()) {
+            pathBeforePermissionRequest = selectedPath
+            setSelectedPath(path)
+            syncStorageView()
+            requestStoragePermissions()
+        } else {
+            setSelectedPath(path)
+        }
+    }
+
     private fun finishStoragePermissionRequest() {
-        if (!checkStoragePermissions() && selectedPath == storageRoot) {
+        if (!checkStoragePermissions()) {
             setSelectedPath(pathBeforePermissionRequest)
             storageMessage = "Storage permission was not granted. The previous selection is unchanged."
         }
@@ -176,21 +178,24 @@ class MainActivity : ComponentActivity() {
         get() = sharedPreferences.getString("path", null)
 
     private fun setSelectedPath(path: String?) {
-        sharedPreferences.edit().putString("path", path).apply()
+        sharedPreferences.edit().apply {
+            putString("path", path)
+            if (path != null && path != storageRoot) putString("customPath", path)
+        }.apply()
         toggleState = path == storageRoot
     }
 
     private fun syncStorageView(view: WebView = webView) {
         val path = selectedPath
         val displayPath = path?.let { JSONObject.quote(it) } ?: "null"
-        val note = storageMessage ?: if (toggleState && !checkStoragePermissions()) "Storage permission is required to share this folder." else null
+        val note = storageMessage ?: if (path != null && !checkStoragePermissions()) "Storage permission is required to share this folder." else null
         val displayNote = note?.let { JSONObject.quote(it) } ?: "null"
         view.evaluateJavascript("onStorageStateChanged($toggleState, $displayPath, $displayNote, $versionGreater29)", null)
     }
 
     private fun getSerConfig(): Config? {
         return selectedPath
-            ?.takeIf { it != storageRoot || checkStoragePermissions() }
+            ?.takeIf { checkStoragePermissions() }
             ?.let { Config(it, 3006, overwrite = true) }
     }
 

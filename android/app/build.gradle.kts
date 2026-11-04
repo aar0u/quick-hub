@@ -53,6 +53,12 @@ android {
     }
 }
 
+val controlStateTest by tasks.registering(Exec::class) {
+    commandLine("node", "src/test/control-state.test.cjs")
+}
+
+tasks.withType<Test>().configureEach { dependsOn(controlStateTest) }
+
 dependencies {
     implementation("com.github.aar0u:quick-hub:1.0")
     implementation("org.slf4j:slf4j-api:1.7.36")

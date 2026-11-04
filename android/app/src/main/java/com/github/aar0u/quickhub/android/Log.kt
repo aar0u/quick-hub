@@ -9,6 +9,7 @@ import ch.qos.logback.classic.Logger
 import ch.qos.logback.classic.LoggerContext
 import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.core.AppenderBase
+import org.json.JSONObject
 import org.slf4j.LoggerFactory
 import java.io.File
 import java.text.SimpleDateFormat
@@ -50,9 +51,9 @@ object Log {
     }
 
     private fun pushToWebView(text: String) {
-        val escaped = text.replace("\\", "\\\\").replace("'", "\\'").replace("\n", "\\n")
+        val quoted = JSONObject.quote(text)
         mainHandler.post {
-            _webView?.evaluateJavascript("onLogEntry('$escaped')", null)
+            _webView?.evaluateJavascript("onLogEntry($quoted)", null)
         }
     }
 

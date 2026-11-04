@@ -34,29 +34,48 @@ async function updateList() {
 }
 
 async function handleUpload() {
-  const file = elements.fileInput.files[0];
-  if (!file) return;
+  const files = Array.from(elements.fileInput.files);
+  if (!files.length) return;
 
-  try {
-    const checkResult = await checkFile(dirname, file.name);
-    if (checkResult.status !== 'success') {
-      showError(checkResult.message);
-      return;
+  // One request per file: the server stores a single file per request. Overall
+  // progress is bytes sent so far over the total bytes of the accepted files.
+  const accepted = [];
+  for (const file of files) {
+    try {
+      const checkResult = await checkFile(dirname, file.name);
+      if (checkResult.status === 'success') accepted.push(file);
+      else showError(`${file.name}: ${checkResult.message}`);
+    } catch (error) {
+      showError(`${file.name}: ${error.message}`);
     }
+  }
 
-    await addFile(dirname, file, (progress) => {
-      showToast(`Uploading ${progress.toFixed(0)}%`, {
-        type: 'info',
-        key: UPLOAD_PROGRESS_TOAST_KEY,
+  const totalBytes = accepted.reduce((sum, f) => sum + f.size, 0);
+  let doneBytes = 0;
+  let uploaded = 0;
+  for (const [index, file] of accepted.entries()) {
+    try {
+      const res = await addFile(dirname, file, (progress) => {
+        const sent = doneBytes + (file.size * progress) / 100;
+        const percent = totalBytes ? (sent / totalBytes) * 100 : progress;
+        showToast(`Uploading ${index + 1}/${accepted.length} ${percent.toFixed(0)}%`, {
+          type: 'info',
+          key: UPLOAD_PROGRESS_TOAST_KEY,
+        });
       });
-    }).then((res) => {
-      closeToastByKey(UPLOAD_PROGRESS_TOAST_KEY);
-      showSuccess(res.message);
-    });
+      uploaded++;
+      if (accepted.length === 1) showSuccess(res.message);
+    } catch (error) {
+      showError(`${file.name}: ${error.message}`);
+    }
+    doneBytes += file.size;
+  }
+
+  closeToastByKey(UPLOAD_PROGRESS_TOAST_KEY);
+  if (accepted.length > 1 && uploaded) showSuccess(`Uploaded ${uploaded}/${accepted.length} files`);
+  if (uploaded) {
+    elements.fileInput.value = '';
     await updateList();
-  } catch (error) {
-    closeToastByKey(UPLOAD_PROGRESS_TOAST_KEY);
-    showError(error.message);
   }
 }
 

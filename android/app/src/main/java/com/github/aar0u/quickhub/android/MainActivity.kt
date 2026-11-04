@@ -11,6 +11,7 @@ import android.os.Bundle
 import android.os.Environment
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.provider.DocumentsContract
 import android.provider.Settings
 import android.webkit.JavascriptInterface
@@ -24,8 +25,6 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import com.github.aar0u.quickhub.android.HttpRunner.isBusy
 import com.github.aar0u.quickhub.android.HttpRunner.isServerRunning
-import com.github.aar0u.quickhub.android.HttpRunner.startServer
-import com.github.aar0u.quickhub.android.HttpRunner.stopServer
 import com.github.aar0u.quickhub.model.Config
 import com.github.aar0u.quickhub.service.HttpService
 import org.json.JSONObject
@@ -46,6 +45,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var folderPickerLauncher: ActivityResultLauncher<Uri?>
     private lateinit var permissionSettingLauncher: ActivityResultLauncher<Intent>
     private lateinit var permissionLauncher: ActivityResultLauncher<Array<String>>
+    private lateinit var notificationLauncher: ActivityResultLauncher<String>
 
     override fun onCreate(savedInstanceState: Bundle?) {
         Log.init(this)
@@ -113,20 +113,37 @@ class MainActivity : ComponentActivity() {
                 Log.i(tag, "Activity result: $permissions")
                 finishStoragePermissionRequest()
             }
+
+        notificationLauncher =
+            registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+                Log.i(tag, "Notification permission granted: $granted")
+                requestIgnoreBatteryOptimizations()
+            }
     }
 
-    private fun checkStoragePermissions(): Boolean {
-        return if (versionGreater29) {
-            Environment.isExternalStorageManager()
-        } else if (versionGreater22) {
-            ContextCompat.checkSelfPermission(
-                this, Manifest.permission.WRITE_EXTERNAL_STORAGE
-            ) == PackageManager.PERMISSION_GRANTED && ContextCompat.checkSelfPermission(
-                this, Manifest.permission.READ_EXTERNAL_STORAGE
-            ) == PackageManager.PERMISSION_GRANTED
+    private fun checkStoragePermissions() = hasStoragePermission(this)
+
+    // Without the notification permission the foreground service still runs, but its notification is hidden.
+    private fun requestBackgroundAllowances() {
+        val needsNotificationPermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        if (needsNotificationPermission) {
+            notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         } else {
-            true
+            requestIgnoreBatteryOptimizations()
         }
+    }
+
+    // Asked once: battery optimization can still stop a foreground service on some vendors' Android builds.
+    @SuppressLint("BatteryLife")
+    private fun requestIgnoreBatteryOptimizations() {
+        if (!versionGreater22) return
+        val power = getSystemService(Context.POWER_SERVICE) as PowerManager
+        if (power.isIgnoringBatteryOptimizations(packageName) || sharedPreferences.getBoolean("batteryPromptShown", false)) return
+        sharedPreferences.edit().putBoolean("batteryPromptShown", true).apply()
+        startActivity(
+            Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).setData(Uri.parse("package:$packageName"))
+        )
     }
 
     private fun requestStoragePermissions() {
@@ -194,9 +211,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun getSerConfig(): Config? {
-        return selectedPath
-            ?.takeIf { checkStoragePermissions() }
-            ?.let { Config(it, 3006, overwrite = true) }
+        return serverConfig(applicationContext)
     }
 
     private fun callJs(script: String) {
@@ -210,11 +225,13 @@ class MainActivity : ComponentActivity() {
 
         if (isServerRunning) {
             Log.i(tag, "Stopping HTTP server")
-            stopServer()
+            ServerService.stop(this)
         } else {
             Log.i(tag, "Starting HTTP server")
-            getSerConfig()?.let { serverConfig ->
-                startServer(serverConfig, createServerListener(applicationContext))
+            // Checked here only to explain a refusal; the service reads the config again when it starts.
+            getSerConfig()?.let {
+                ServerService.start(this)
+                requestBackgroundAllowances()
             } ?: run {
                 Log.e(tag, if (selectedPath == null) "Choose a folder before starting" else "Storage permission is required")
                 isBusy = false
@@ -256,7 +273,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private fun createServerListener(context: Context) = object : HttpService.CallBackListener {
+internal fun createServerListener(context: Context) = object : HttpService.CallBackListener {
     override fun onContentRequested(path: String): InputStream {
         return Log.file.also {
             Log.i(tag, "Retrieve log file via dummy url $path")

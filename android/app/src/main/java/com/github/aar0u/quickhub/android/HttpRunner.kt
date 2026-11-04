@@ -20,6 +20,10 @@ object HttpRunner {
     @Volatile
     var isBusy = false
 
+    // Set by ServerService so it can end itself when the server stops for any reason.
+    @Volatile
+    var onServerStopped: (() -> Unit)? = null
+
     private var httpService: HttpService? = null
     private var serverCoroutine: Job? = null
     private val serverScope =
@@ -31,6 +35,7 @@ object HttpRunner {
                 AndroidLog.e("ServerScope", "Failed to log server error", logException)
             } finally {
                 notifyServerState()
+                if (!isServerRunning) onServerStopped?.invoke()
             }
         })
 
@@ -54,6 +59,7 @@ object HttpRunner {
             isServerRunning = false
             isBusy = false
             notifyServerState()
+            onServerStopped?.invoke()
         }
     }
 

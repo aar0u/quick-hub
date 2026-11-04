@@ -6,6 +6,12 @@ import Busboy from 'busboy';
 import utils from '../utils.js';
 import { workingDir } from '../config.js';
 
+// Keep the progress line shorter than the terminal so \r can overwrite it instead of wrapping.
+const progressLabel = (name) => {
+  const room = Math.max(8, (process.stdout.columns || 80) - 10);
+  return name.length > room ? `…${name.slice(-(room - 1))}` : name;
+};
+
 const listHandler = (req, res) => {
   const dirname = req.body.dirname || ''; // '' is current directory
   const fullPath = path.join(workingDir, dirname);
@@ -101,9 +107,10 @@ const uploadHandler = (req, res) => {
     file.on('data', (data) => {
       uploadedBytes += data.length;
       const currentProgress = Math.floor((uploadedBytes / fileSize) * 100);
-
-      process.stdout.write(`\r${fileName}: ${currentProgress}%   `); // pad with spaces to clear previous
+      if (currentProgress === lastReportedProgress) return;
       lastReportedProgress = currentProgress;
+
+      if (process.stdout.isTTY) process.stdout.write(`\r${progressLabel(fileName)}: ${currentProgress}%   `);
     });
 
     file.pipe(writeStream);
@@ -112,8 +119,8 @@ const uploadHandler = (req, res) => {
       const stats = fs.statSync(filePath);
       const fileSizeFormatted = utils.formatFileSize(stats.size);
 
-      // Always print 100% at the end
-      process.stdout.write(`\r${fileName}: 100%   \n`);
+      // Always leave a final 100% line, since small files arrive in one chunk and never show an in-place update.
+      process.stdout.write(`${process.stdout.isTTY ? '\r' : ''}${progressLabel(fileName)}: 100%   \n`);
       console.log('Upload completed:');
       console.group();
       console.log(

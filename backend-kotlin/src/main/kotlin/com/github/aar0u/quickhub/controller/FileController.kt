@@ -161,6 +161,7 @@ class FileController(private val config: Config) : Loggable, ControllerBase() {
         try {
             saveMultipartFile(session, targetFile)
 
+            printProgress(targetFile.name, 100, final = true)
             val stats = targetFile.length()
             val fileSizeFormatted = FileUtils.formatFileSize(stats)
             log.info(
@@ -250,6 +251,16 @@ class FileController(private val config: Config) : Loggable, ControllerBase() {
         return response
     }
 
+    // In-place progress line only on an interactive terminal (System.console() is null on Android and when piped).
+    // `final` ends the line so a 100% record stays even when a small file arrives in one chunk.
+    private fun printProgress(name: String, percent: Int, final: Boolean = false) {
+        if (System.console() == null) return
+        val room = maxOf(8, (System.getenv("COLUMNS")?.toIntOrNull() ?: 80) - 10)
+        val label = if (name.length > room) "…" + name.takeLast(room - 1) else name
+        print("\r$label: $percent%   ${if (final) "\n" else ""}")
+        System.out.flush()
+    }
+
     fun saveMultipartFile(session: NanoHTTPD.IHTTPSession, targetFile: File) {
         val boundary = session.headers["content-type"]
             ?.let { Regex("boundary=([^;]+)").find(it)?.groupValues?.get(1)?.trim() }
@@ -258,6 +269,7 @@ class FileController(private val config: Config) : Loggable, ControllerBase() {
         val contentLength = session.headers["content-length"]?.toLongOrNull() ?: 0L
         var bytesReadTotal = 0L
         var fileStarted = false
+        var lastPercent = -1
 
         val buffer = ByteArray(8192) // 8KB buffer
         var leftover = ByteArray(0)
@@ -268,6 +280,13 @@ class FileController(private val config: Config) : Loggable, ControllerBase() {
                     val bytesRead = session.inputStream.read(buffer)
                     if (bytesRead == -1) break
                     bytesReadTotal += bytesRead
+                    if (fileStarted && contentLength > 0) {
+                        val percent = (bytesReadTotal * 100 / contentLength).toInt()
+                        if (percent != lastPercent) {
+                            lastPercent = percent
+                            printProgress(targetFile.name, percent)
+                        }
+                    }
 
                     val chunk = if (leftover.isNotEmpty()) {
                         leftover + buffer.copyOf(bytesRead)

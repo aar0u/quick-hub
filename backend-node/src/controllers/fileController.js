@@ -150,41 +150,9 @@ const uploadHandler = (req, res) => {
 
 const getHandler = (req, res) => {
   const filename = req.params.filename;
-  const filePath = path.join(workingDir, filename);
   const rangeHeader = req.headers.range;
   console.log(`Get file: ${filename} ${rangeHeader ? `(${rangeHeader})` : ''}`);
-
-  fs.access(filePath, fs.constants.F_OK, (err) => {
-    if (err) {
-      console.log(err);
-      return utils.jsonResponse(res, 'failed', 'File not found');
-    }
-
-    const stat = fs.statSync(filePath);
-
-    if (rangeHeader) {
-      const parts = rangeHeader.replace(/bytes=/, '').split('-');
-      const start = parseInt(parts[0], 10);
-      const end = parts[1] ? Math.min(parseInt(parts[1], 10), stat.size - 1) : (stat.size - 1);
-      const chunkSize = (end - start) + 1;
-
-      res.writeHead(206, {
-        'Content-Type': res.type(encodeURIComponent(filename)),
-        'Content-Length': chunkSize,
-        'Accept-Ranges': 'bytes',
-        'Content-Range': `bytes ${start}-${end}/${stat.size}`,
-      });
-
-      fs.createReadStream(filePath, { start, end }).pipe(res);
-    } else {
-      // Set proper headers to display the file in browser instead of downloading
-      res.setHeader('Content-Type', res.type(encodeURIComponent(filename)));
-      res.setHeader('Content-Length', stat.size);
-      res.setHeader('Accept-Ranges', 'bytes');
-      
-      fs.createReadStream(filePath).pipe(res);
-    }
-  });
+  res.sendFile(filename, { root: workingDir });
 };
 
 const checkHandler = (req, res) => {

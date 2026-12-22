@@ -21,5 +21,5 @@ internal fun hasStoragePermission(context: Context): Boolean = when {
 // Shared by the activity and by ServerService, which restarts the server after the system kills the process.
 internal fun serverConfig(context: Context): Config? {
     val path = context.getSharedPreferences("_preferences", Context.MODE_PRIVATE).getString("path", null)
-    return path?.takeIf { hasStoragePermission(context) }?.let { Config(it, SERVER_PORT, overwrite = true) }
+    return path?.takeIf { hasStoragePermission(context) }?.let { Config(it, SERVER_PORT) }
 }

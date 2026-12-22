@@ -15,7 +15,9 @@ import android.os.Looper
 import android.os.PowerManager
 import android.provider.DocumentsContract
 import android.provider.Settings
+import android.view.ViewGroup
 import android.webkit.JavascriptInterface
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -23,8 +25,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import androidx.lifecycle.Lifecycle
 import com.github.aar0u.quickhub.android.HttpRunner.isBusy
 import com.github.aar0u.quickhub.android.HttpRunner.isServerRunning
 import com.github.aar0u.quickhub.model.Config
@@ -42,6 +46,7 @@ class MainActivity : ComponentActivity() {
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private lateinit var webView: WebView
+    private var rendererGone = false
     private var toggleState = false
     private var pathBeforePermissionRequest: String? = null
     private var storageMessage: String? = null
@@ -63,19 +68,24 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         pathBeforePermissionRequest = savedInstanceState?.getString("pathBeforePermissionRequest")
         storageMessage = savedInstanceState?.getString("storageMessage")
-        webView = WebView(this)
-        setContentView(webView)
-
         toggleState = storageRoot == selectedPath
 
-        Log.setWebView(webView)
         initLaunchers()
         onBackPressedDispatcher.addCallback(this, backToControls)
         initWebView()
     }
 
+    override fun onStart() {
+        super.onStart()
+        if (rendererGone) initWebView()
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     private fun initWebView() {
+        rendererGone = false
+        webView = WebView(this)
+        setContentView(webView)
+        Log.setWebView(webView)
         webView.settings.javaScriptEnabled = true
         webView.settings.domStorageEnabled = true
         webView.webViewClient = object : WebViewClient() {
@@ -86,6 +96,20 @@ class MainActivity : ComponentActivity() {
                     syncStorageView(view)
                     view.evaluateJavascript("onServerStateChanged($isServerRunning, $isBusy)", null)
                 }
+            }
+
+            // Without this, a renderer that crashes or is killed for memory takes the app and its server down too.
+            @RequiresApi(Build.VERSION_CODES.O)
+            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                Log.clearWebView(view)
+                Log.e(tag, "WebView renderer gone, crashed: ${detail.didCrash()}")
+                (view.parent as? ViewGroup)?.removeView(view)
+                view.destroy()
+                backToControls.isEnabled = false
+                rendererGone = true
+                // In the background the page waits for onStart, so it does not take back memory the system just freed.
+                if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) initWebView()
+                return true
             }
         }
         webView.webChromeClient = WebChromeClient()
@@ -299,11 +323,7 @@ class MainActivity : ComponentActivity() {
 }
 
 internal fun createServerListener(context: Context) = object : HttpService.CallBackListener {
-    override fun onContentRequested(path: String): InputStream {
-        return Log.file.also {
-            Log.i(tag, "Retrieve log file via dummy url $path")
-        }.inputStream()
-    }
+    override fun openLog(): InputStream = Log.file.inputStream()
 
     override fun onFileReceived(file: File) = installApk(context, file)
 }

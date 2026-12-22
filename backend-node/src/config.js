@@ -10,7 +10,7 @@ if (!fs.existsSync(workingDir)) {
 }
 
 // Normalize the working directory path to ensure consistent format
-workingDir = utils.normalizePath(workingDir);
+workingDir = utils.normalizePath(path.resolve(workingDir));
 
 const port = process.argv[3] || process.env.HTTP_PORT || 3006;
 const host = process.env.HOST || '0.0.0.0';

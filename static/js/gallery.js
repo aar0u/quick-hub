@@ -1,195 +1,131 @@
-// Global variables
-let images = [];
-let currentIndex = 0;
+import { escapeFilename } from './utils.js';
+import { fetchList } from './api/fileApi.js';
+import { registerShortcuts } from './shortcuts.js';
+import { openLightbox, closeLightbox, isLightboxOpen } from './lightbox.js';
 
-// API configuration
-const API_BASE_URL = window.location.protocol + '//' + window.location.host;
+let dirname = '';
+
 const ALLOWED_EXTENSIONS = ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp', '.svg'];
 
-// DOM elements
 const gallery = document.getElementById('gallery');
-const modal = document.getElementById('modal');
-const modalImg = document.getElementById('modalImg');
-const closeBtn = document.querySelector('.close');
-const prevBtn = document.getElementById('prevBtn');
-const nextBtn = document.getElementById('nextBtn');
 
-// Fetch images from external server
+function isImage(file) {
+    const ext = '.' + file.name.split('.').pop().toLowerCase();
+    return file.type === 'file' && ALLOWED_EXTENSIONS.includes(ext);
+}
+
+function imageUrl(path) {
+    return `/file/${escapeFilename(path)}`;
+}
+
+function openFolder(path) {
+    dirname = path;
+    loadImages();
+}
+
+// Load the images of the current directory and its folders that contain images
 async function loadImages() {
+    const requested = dirname;
     try {
-        const response = await fetch(`${API_BASE_URL}/file/list`, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({ dirname: '' })
-        });
-        
-        const result = await response.json();
-        
-        // Filter only image files
-        if (result.data && result.data.files && Array.isArray(result.data.files)) {
-            images = result.data.files
-                .filter(file => {
-                    // Filter out directories
-                    if (file.type !== 'file') {
-                        return false;
-                    }
-                    // Check file extension
-                    const ext = '.' + file.name.split('.').pop().toLowerCase();
-                    return ALLOWED_EXTENSIONS.includes(ext);
-                })
-                .map(file => file.name);
-        } else {
-            images = [];
-        }
-        
-        displayGallery();
+        const result = await fetchList(requested, ALLOWED_EXTENSIONS.join(','));
+        // Another folder was opened while this one was loading.
+        if (requested !== dirname) return;
+
+        const files = result.data?.files ?? [];
+        const parent = files.find(file => file.name === '..');
+        const folders = files.filter(file => file.cover);
+        const images = files.filter(isImage);
+
+        displayGallery(parent, result.data?.folder ?? '', folders, images);
     } catch (error) {
         console.error(error);
         gallery.innerHTML = '<p class="no-images">Failed to load images</p>';
     }
 }
 
-// Display thumbnail gallery with lazy loading
-function displayGallery() {
-    if (images.length === 0) {
-        gallery.innerHTML = '<p class="no-images">No images</p>';
-        return;
-    }
+function createBackButton(parent, currentFolder) {
+    const button = document.createElement('button');
+    button.className = 'folder-back';
+    button.textContent = `← ${currentFolder}`;
+    button.title = 'Back to parent folder';
+    button.addEventListener('click', () => openFolder(parent.path));
+    return button;
+}
 
+function createFolderTile(folder) {
+    const tile = document.createElement('button');
+    tile.className = 'thumbnail-container folder-tile';
+    tile.title = folder.name;
+
+    const name = document.createElement('span');
+    name.className = 'folder-name';
+    name.textContent = folder.name;
+
+    tile.append(...createThumbnail(folder.cover, ''), name);
+    tile.addEventListener('click', () => openFolder(folder.path));
+    return tile;
+}
+
+// Returns the lazily loaded image and the placeholder that covers it until then
+function createThumbnail(path, alt) {
+    const img = document.createElement('img');
+    img.alt = alt;
+    img.className = 'thumbnail';
+    img.loading = 'lazy';
+    img.src = imageUrl(path);
+
+    const loading = document.createElement('div');
+    loading.className = 'loading-placeholder';
+    loading.innerHTML = '<span>Loading</span>';
+
+    img.addEventListener('load', () => {
+        loading.style.display = 'none';
+    });
+    img.addEventListener('error', () => {
+        loading.innerHTML = '<span>Failed</span>';
+    });
+
+    return [img, loading];
+}
+
+// Display folders, then the thumbnails
+function displayGallery(parent, currentFolder, folders, images) {
     gallery.innerHTML = '';
-    
+
     // Use DocumentFragment for better performance
     const fragment = document.createDocumentFragment();
-    
+
+    if (parent) fragment.appendChild(createBackButton(parent, currentFolder));
+    folders.forEach(folder => fragment.appendChild(createFolderTile(folder)));
+
+    if (images.length === 0 && folders.length === 0) {
+        const empty = document.createElement('p');
+        empty.className = 'no-images';
+        empty.textContent = 'No images';
+        fragment.appendChild(empty);
+    }
+
+    const urls = images.map(image => imageUrl(image.path));
     images.forEach((image, index) => {
         const container = document.createElement('div');
         container.className = 'thumbnail-container';
-        
-        const img = document.createElement('img');
-        // Set 4:3 aspect ratio (width: 267px, height: 200px)
-        img.style.width = '100%';
-        img.style.height = '100%';
-        img.style.objectFit = 'cover';
-        img.alt = image;
-        img.className = 'thumbnail';
-        
-        // Use data-src for lazy loading
-        img.dataset.src = `${API_BASE_URL}/file/${encodeURIComponent(image)}`;
-        img.loading = 'lazy';
-        
-        // Add loading placeholder
-        const loading = document.createElement('div');
-        loading.className = 'loading-placeholder';
-        loading.innerHTML = '<span>Loading</span>';
-        
-        img.addEventListener('click', () => openModal(index));
-        
-        // Hide loading placeholder when image loads
-        img.addEventListener('load', () => {
-            loading.style.display = 'none';
-        });
-        
-        img.addEventListener('error', () => {
-            loading.innerHTML = '<span>Failed</span>';
-        });
-        
-        container.appendChild(img);
-        container.appendChild(loading);
+        const [img, loading] = createThumbnail(image.path, image.name);
+        img.addEventListener('click', () => openLightbox(urls, index));
+        container.append(img, loading);
         fragment.appendChild(container);
     });
     
     gallery.appendChild(fragment);
-    
-    // Implement lazy loading with Intersection Observer
-    if ('IntersectionObserver' in window) {
-        const imageObserver = new IntersectionObserver((entries, observer) => {
-            entries.forEach(entry => {
-                if (entry.isIntersecting) {
-                    const img = entry.target;
-                    if (img.dataset.src) {
-                        img.src = img.dataset.src;
-                        img.removeAttribute('data-src');
-                        observer.unobserve(img);
-                    }
-                }
-            });
-        }, {
-            rootMargin: '50px 0px',
-            threshold: 0.1
-        });
-        
-        // Observe all images
-        document.querySelectorAll('.thumbnail[data-src]').forEach(img => {
-            imageObserver.observe(img);
-        });
-    } else {
-        // Fallback for browsers that don't support Intersection Observer
-        document.querySelectorAll('.thumbnail[data-src]').forEach(img => {
-            img.src = img.dataset.src;
-            img.removeAttribute('data-src');
-        });
-    }
 }
 
-// Open modal with full-size image
-function openModal(index) {
-    currentIndex = index;
-    modal.style.display = 'flex';
-    modalImg.src = `${API_BASE_URL}/file/${encodeURIComponent(images[currentIndex])}`;
-    document.body.style.overflow = 'hidden';
-}
-
-// Close modal
-function closeModal() {
-    modal.style.display = 'none';
-    document.body.style.overflow = 'auto';
-}
-
-// Navigate to previous image
-function showPrevious() {
-    currentIndex = (currentIndex - 1 + images.length) % images.length;
-    modalImg.src = `${API_BASE_URL}/file/${encodeURIComponent(images[currentIndex])}`;
-}
-
-// Navigate to next image
-function showNext() {
-    currentIndex = (currentIndex + 1) % images.length;
-    modalImg.src = `${API_BASE_URL}/file/${encodeURIComponent(images[currentIndex])}`;
-}
-
-// Event listeners
-closeBtn.addEventListener('click', closeModal);
-
-prevBtn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    showPrevious();
-});
-
-nextBtn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    showNext();
-});
-
-// Close modal when clicking outside the image
-modal.addEventListener('click', (e) => {
-    if (e.target === modal) {
-        closeModal();
-    }
-});
-
-// Keyboard navigation
-document.addEventListener('keydown', (e) => {
-    if (modal.style.display === 'flex') {
-        if (e.key === 'Escape') {
-            closeModal();
-        } else if (e.key === 'ArrowLeft') {
-            showPrevious();
-        } else if (e.key === 'ArrowRight') {
-            showNext();
-        }
-    }
+registerShortcuts({
+    r: () => {
+        if (!isLightboxOpen()) loadImages();
+    },
+    backspace: () => {
+        if (isLightboxOpen()) closeLightbox();
+        else gallery.querySelector('.folder-back')?.click();
+    },
 });
 
 // Initialize gallery on page load

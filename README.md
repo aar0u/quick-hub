@@ -25,16 +25,16 @@
    git clone https://github.com/aar0u/quick-hub.git
    cd quick-hub/backend-kotlin
    ./gradlew shadowJar
-   java -jar build/libs/quick-hub-1.0-fat.jar
+   java -jar build/libs/quick-hub.jar <directory-to-share>
    ```
 
 ### Node.js Backend
 1. Clone the repository:  
    ```bash
    git clone https://github.com/aar0u/quick-hub.git
-   cd quick-hub/backend-nodejs
+   cd quick-hub/backend-node
    npm install
-   node server.js
+   npm start -- <directory-to-share>
    ```
 
 ### Web Client
@@ -43,6 +43,10 @@
 ## Usage
 1. **Start the Server:** Run the backend server on an Android device or a computer.
 2. **Access the Web Interface:** Open the web client from any device in the same network.
+
+Keyboard shortcuts: `1` `2` `3` switch between Files, Pad and Gallery, `R` refreshes, `Backspace` opens the parent folder, and `Ctrl+Enter` saves in Pad. Press `Esc` to leave the Pad text box first.
+
+To debug the Android app remotely, open `http://<device-ip>:3006/log` for its log. The app also prints this address when the server starts. Pressing Start clears the previous log.
 
 ## Contributing
 Contributions are welcome! Please follow these steps:

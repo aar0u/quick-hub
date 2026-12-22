@@ -6,4 +6,5 @@ data class FileInfo(
     val type: String,
     val size: Long? = null,
     val uploadTime: String? = "",
+    val cover: String? = null,
 )

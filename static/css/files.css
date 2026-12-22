@@ -6,6 +6,21 @@
   text-overflow: ellipsis;
 }
 
+/* Fixed overlay, so showing the drop target moves nothing; no pointer events, so it never takes the drop. */
+.drag-over::after {
+  content: "Drop files to upload";
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  font-size: 1.25rem;
+  color: var(--ink);
+  background-color: color-mix(in srgb, var(--ground) 85%, transparent);
+  border: 3px dashed var(--accent);
+  pointer-events: none;
+}
+
 #fileList .parent-dir {
   font-weight: 600;
 }

@@ -1,10 +1,14 @@
 package com.github.aar0u.quickhub.service
 
+import com.github.aar0u.quickhub.controller.ControllerBase
 import com.github.aar0u.quickhub.controller.FileController
 import com.github.aar0u.quickhub.controller.TextController
+import com.github.aar0u.quickhub.model.ApiResponse
 import com.github.aar0u.quickhub.model.Config
 import com.github.aar0u.quickhub.util.FileUtils
 import com.github.aar0u.quickhub.util.NetworkUtils
+import com.google.gson.Gson
+import com.google.gson.JsonParseException
 import fi.iki.elonen.NanoHTTPD
 import org.slf4j.LoggerFactory
 import java.io.File
@@ -20,11 +24,12 @@ class HttpService(private val config: Config, private val listener: CallBackList
 
     interface CallBackListener {
         fun onFileReceived(file: File)
-        fun onContentRequested(path: String): InputStream
+        fun openLog(): InputStream
     }
 
     private val routes = mapOf(
-        "/" to { _ -> serveRoot() },
+        "/" to { _ -> serveStaticFile("/pad.html") },
+        "/log" to { _ -> serveLog() },
         "/text/list" to { _ -> textController.handleTextList() },
         "/text/add" to textController::handleTextAdd,
         "/file/list" to fileController::handleFileList,
@@ -51,11 +56,13 @@ class HttpService(private val config: Config, private val listener: CallBackList
                     if (::httpsService.isInitialized && httpsService.isRunning()) {
                         log.info("$name: https://$address:${config.httpsPort}")
                     }
+                    if (listener != null) log.info("Log: http://$address:${config.port}/log")
                 }
             }
         } catch (e: Exception) {
             stop()
-            log.error("Server error: ${e.message}", e)
+            // The caller must know: the Android app shows the server state, and the command line should exit.
+            throw e
         }
     }
 
@@ -71,6 +78,13 @@ class HttpService(private val config: Config, private val listener: CallBackList
     }
 
     override fun serve(session: IHTTPSession): Response {
+        // NanoHTTPD does not decode chunked bodies, so the handlers would see an empty request. The connection closes,
+        // because the unread body would be parsed as the next request.
+        if ("transfer-encoding" in session.headers) {
+            log.warn("Rejected a chunked request to {}", session.uri)
+            return errorResponse(Response.Status.BAD_REQUEST, "Chunked requests are not supported")
+                .apply { closeConnection(true) }
+        }
         return try {
             // Ensure UTF-8 encoding for all incoming requests
             val contentType = session.headers["content-type"]?.let {
@@ -85,41 +99,47 @@ class HttpService(private val config: Config, private val listener: CallBackList
                 ?: if (session.uri.startsWith("/file/")) {
                     fileController.handleFileRequest(session)
                 } else {
-                    serveStaticFile(session.uri, listener)
+                    serveStaticFile(session.uri)
                 }
+        } catch (e: JsonParseException) {
+            log.warn("Malformed JSON in a request", e)
+            errorResponse(Response.Status.BAD_REQUEST, ControllerBase.INVALID_REQUEST)
         } catch (e: Exception) {
             log.error("Error handling request: ${e.message}", e)
-            newFixedLengthResponse(
-                Response.Status.INTERNAL_ERROR,
-                MIME_PLAINTEXT,
-                "Internal server error: ${e.message}",
-            )
+            errorResponse(Response.Status.INTERNAL_ERROR, "Internal server error")
         }
     }
 
-    private fun serveRoot(): Response = serveStaticFile("/pad.html", null)
+    private fun errorResponse(status: Response.Status, message: String): Response =
+        newFixedLengthResponse(status, ControllerBase.MIME_JSON, Gson().toJson(ApiResponse("failed", message)))
 
-    private fun serveStaticFile(path: String, listener: CallBackListener?): Response {
-        // Try to load from classpath (inside JAR) first
-        val inputStream = javaClass.getResourceAsStream("/${config.staticDir}$path")
-            ?: File("../${config.staticDir}$path").takeIf { it.exists() }?.inputStream()
-            ?: listener?.onContentRequested(path)
+    // Compressed responses lose their Content-Length, and a compressed byte range would run to the end of the file.
+    override fun useGzipWhenAccepted(r: Response): Boolean = false
+
+    // Only the Android app has a log file. The other backends log to the terminal.
+    private fun serveLog(): Response =
+        listener?.openLog()?.let { streamResponse("text/plain; charset=utf-8", it) } ?: notFound()
+
+    private fun streamResponse(contentType: String, input: InputStream): Response =
+        newFixedLengthResponse(Response.Status.OK, contentType, input, input.available().toLong())
+
+    private fun notFound(): Response =
+        newFixedLengthResponse(Response.Status.NOT_FOUND, MIME_PLAINTEXT, "404 Not Found")
+
+    private fun serveStaticFile(path: String): Response {
+        // ".." segments could read any file on the machine.
+        val inputStream = if (path.split('/', '\\').contains("..")) {
+            null
+        } else {
+            // Try to load from classpath (inside JAR) first
+            javaClass.getResourceAsStream("/${config.staticDir}$path")
+                ?: File("../${config.staticDir}$path").takeIf { it.isFile }?.inputStream()
+        }
 
         if (inputStream == null) {
             log.info("Not static file: {}", path)
-            return newFixedLengthResponse(
-                Response.Status.NOT_FOUND,
-                MIME_PLAINTEXT,
-                "404 Not Found",
-            )
+            return notFound()
         }
-        val contentType = FileUtils.mimeType(path)
-
-        return newFixedLengthResponse(
-            Response.Status.OK,
-            contentType,
-            inputStream,
-            inputStream.available().toLong(),
-        )
+        return streamResponse(FileUtils.mimeType(path), inputStream)
     }
 }

@@ -1,6 +1,7 @@
 import { formatFileSize, escapeFilename, errorMessage, isUnreachable } from './utils.js';
 import { checkFile, addFile, fetchList } from './api/fileApi.js';
 import { showToast, closeToastByKey, showError, showSuccess } from './toast.js';
+import { registerShortcuts } from './shortcuts.js';
 
 const elements = {
   fileInput: document.getElementById('fileInput'),
@@ -40,23 +41,76 @@ async function updateList() {
 }
 
 async function handleUpload() {
-  const files = Array.from(elements.fileInput.files);
-  if (!files.length) return;
+  if (await uploadFiles(Array.from(elements.fileInput.files))) elements.fileInput.value = '';
+}
+
+function isFileDrag(event) {
+  return event.dataTransfer.types.includes('Files');
+}
+
+function handleDragOver(event) {
+  if (!isFileDrag(event)) return;
+  event.preventDefault();
+  event.dataTransfer.dropEffect = 'copy';
+  document.body.classList.add('drag-over');
+}
+
+function handleDragLeave(event) {
+  // relatedTarget is null only when the drag leaves the window, not when it crosses elements.
+  if (!event.relatedTarget) document.body.classList.remove('drag-over');
+}
+
+async function handleDrop(event) {
+  if (!isFileDrag(event)) return;
+  event.preventDefault();
+  document.body.classList.remove('drag-over');
+
+  const files = [];
+  for (const item of event.dataTransfer.items) {
+    if (item.kind !== 'file') continue;
+    const file = item.getAsFile();
+    // A folder arrives as a File that cannot be read, which would look like a network error.
+    if (item.webkitGetAsEntry()?.isDirectory) showError(`${file.name}: Folders are not supported`);
+    else files.push(file);
+  }
+  await uploadFiles(files);
+}
+
+function confirmOverwrite(files, hasOthers) {
+  const names = files.map((file) => file.name);
+  if (names.length === 1 && !hasOthers) return confirm(`${names[0]} already exists. Overwrite it?`);
+
+  const shown = names.slice(0, 10);
+  if (names.length > shown.length) shown.push(`…and ${names.length - shown.length} more`);
+  const cancelHint = hasOthers ? 'Cancel skips them and uploads the rest.' : 'Cancel uploads nothing.';
+  return confirm(`Already exists:\n${shown.join('\n')}\n\nOverwrite? ${cancelHint}`);
+}
+
+// Resolves to true when at least one file was uploaded.
+async function uploadFiles(files) {
+  if (!files.length) return false;
 
   // One request per file: the server stores a single file per request. Overall
   // progress is bytes sent so far over the total bytes of the accepted files.
   const accepted = [];
+  const existing = [];
   for (const file of files) {
     try {
       const checkResult = await checkFile(dirname, file.name);
       if (checkResult.status === 'success') accepted.push(file);
+      else if (checkResult.data?.canOverwrite) existing.push(file);
       else showError(`${file.name}: ${checkResult.message}`);
     } catch (error) {
       // An unreachable server fails every file the same way, so report it once and stop.
-      if (isUnreachable(error)) return showError(errorMessage(error));
+      if (isUnreachable(error)) {
+        showError(errorMessage(error));
+        return false;
+      }
       showError(`${file.name}: ${errorMessage(error)}`);
     }
   }
+
+  if (existing.length && confirmOverwrite(existing, accepted.length > 0)) accepted.push(...existing);
 
   const totalBytes = accepted.reduce((sum, f) => sum + f.size, 0);
   let doneBytes = 0;
@@ -70,13 +124,15 @@ async function handleUpload() {
           type: 'info',
           key: UPLOAD_PROGRESS_TOAST_KEY,
         });
-      });
+      }, existing.includes(file));
+      if (res.status !== 'success') throw new Error(res.message);
       uploaded++;
       if (accepted.length === 1) showSuccess(res.message);
     } catch (error) {
       if (isUnreachable(error)) {
         closeToastByKey(UPLOAD_PROGRESS_TOAST_KEY);
-        return showError(errorMessage(error));
+        showError(errorMessage(error));
+        return false;
       }
       showError(`${file.name}: ${errorMessage(error)}`);
     }
@@ -85,10 +141,8 @@ async function handleUpload() {
 
   closeToastByKey(UPLOAD_PROGRESS_TOAST_KEY);
   if (accepted.length > 1 && uploaded) showSuccess(`Uploaded ${uploaded}/${accepted.length} files`);
-  if (uploaded) {
-    elements.fileInput.value = '';
-    await updateList();
-  }
+  if (uploaded) await updateList();
+  return uploaded > 0;
 }
 
 function createFileRow(file) {
@@ -133,4 +187,11 @@ function createFileRow(file) {
 
 document.getElementById('uploadButton').addEventListener('click', handleUpload);
 document.getElementById('refreshButton').addEventListener('click', updateList);
+registerShortcuts({
+  r: updateList,
+  backspace: () => elements.fileList.querySelector('.parent-dir')?.click(),
+});
+document.addEventListener('dragover', handleDragOver);
+document.addEventListener('dragleave', handleDragLeave);
+document.addEventListener('drop', handleDrop);
 document.addEventListener('DOMContentLoaded', updateList);

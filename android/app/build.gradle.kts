@@ -13,7 +13,7 @@ android {
         //noinspection OldTargetApi
         targetSdk = 33
         versionCode = (project.findProperty("versionCode") as String?)?.toInt() ?: 1
-        versionName = (project.findProperty("commitSha") as String?)?.let { "1.0.$it" } ?: "1.0"
+        versionName = "1.0.$versionCode"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -24,10 +24,13 @@ android {
 
     signingConfigs {
         getByName("debug") {
-            storeFile = file("release.jks")
-            storePassword = ""
-            keyAlias = "mykey"
-            keyPassword = ""
+            val ksFile = file("release.jks")
+            if (ksFile.exists()) {
+                storeFile = ksFile
+                storePassword = ""
+                keyAlias = "mykey"
+                keyPassword = ""
+            }
         }
     }
 

@@ -14,6 +14,37 @@
   cursor: pointer;
 }
 
+.folder-tile {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+
+.folder-name {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 0.35rem 0.6rem;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #fff;
+  background-color: rgba(0, 0, 0, 0.6);
+}
+
+.folder-name::after {
+  content: " ›";
+}
+
+.folder-back {
+  grid-column: 1 / -1;
+  justify-self: start;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .thumbnail-container:hover {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
@@ -54,9 +85,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .loading-placeholder span,
-  .modal,
-  .modal-content {
+  .loading-placeholder span {
     animation: none;
   }
 }
@@ -72,79 +101,4 @@
   color: var(--ink-soft);
   grid-column: 1 / -1;
   padding: 40px;
-}
-
-.modal {
-  display: none;
-  justify-content: center;
-  align-items: center;
-  position: fixed;
-  z-index: 1000;
-  left: 0;
-  top: 0;
-  width: 100%;
-  height: 100%;
-  background-color: rgba(39, 39, 39, 0.9);
-  animation: fadeIn 0.3s;
-}
-
-@keyframes fadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-.modal-content {
-  display: block;
-  margin: auto;
-  max-width: 90%;
-  max-height: 90%;
-  object-fit: contain;
-  animation: zoomIn 0.3s;
-}
-
-@keyframes zoomIn {
-  from { transform: scale(0.8); }
-  to { transform: scale(1); }
-}
-
-.close {
-  position: absolute;
-  top: 15px;
-  right: 35px;
-  color: #f1f1f1;
-  font-size: 40px;
-  font-weight: bold;
-  cursor: pointer;
-  transition: color 0.3s;
-  z-index: 1001;
-}
-
-.close:hover {
-  color: #bbb;
-}
-
-.nav-button {
-  position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
-  background-color: rgba(255, 255, 255, 0.3);
-  color: white;
-  border: none;
-  font-size: 40px;
-  padding: 20px;
-  cursor: pointer;
-  transition: background-color 0.3s;
-  z-index: 1001;
-}
-
-.nav-button:hover {
-  background-color: rgba(255, 255, 255, 0.5);
-}
-
-.prev {
-  left: 20px;
-}
-
-.next {
-  right: 20px;
 }

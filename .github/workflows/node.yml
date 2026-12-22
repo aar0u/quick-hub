@@ -1,0 +1,35 @@
+# Separate from gradle.yml, which publishes a release on every run and does not ship the Node backend.
+name: Node backend tests
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'backend-node/**'
+      - '.github/workflows/node.yml'
+  pull_request:
+    paths:
+      - 'backend-node/**'
+      - '.github/workflows/node.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./backend-node
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npx --yes pnpm@9 install --prod --frozen-lockfile
+
+      - name: Unit tests
+        run: npm test

@@ -30,7 +30,7 @@ object HttpRunner {
         CoroutineScope(Dispatchers.IO + SupervisorJob() + CoroutineExceptionHandler { _, exception ->
             isBusy = false
             try {
-                Log.e("ServerScope", "Coroutine error $exception")
+                Log.e("ServerScope", "Server error: $exception")
             } catch (logException: Exception) {
                 AndroidLog.e("ServerScope", "Failed to log server error", logException)
             } finally {

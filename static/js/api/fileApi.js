@@ -1,10 +1,11 @@
-export async function fetchList(dirname) {
+// With coverExtensions (comma-separated), each folder that contains such a file gets its path as `cover`.
+export async function fetchList(dirname, coverExtensions) {
   const response = await fetch('/file/list', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({ dirname }),
+    body: JSON.stringify({ dirname, coverExtensions }),
   });
   return response.json();
 }
@@ -20,15 +21,15 @@ export async function checkFile(dirname, filename) {
   return response.json();
 }
 
-export async function addFile(dirname, file, onProgress) {
+// The server refuses to replace an existing file unless overwrite is true.
+export async function addFile(dirname, file, onProgress, overwrite = false) {
   const formData = new FormData();
   const metadata = JSON.stringify({
     dirname,
     filename: file.name,
-    fileSize: file.size,
+    overwrite,
   });
 
-  formData.append('metadata', metadata);
   formData.append('files', file);
 
   return new Promise((resolve, reject) => {

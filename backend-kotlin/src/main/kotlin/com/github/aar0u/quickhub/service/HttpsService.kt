@@ -51,6 +51,9 @@ class HttpsService(
             override fun serve(session: IHTTPSession): Response {
                 return httpService.serve(session)
             }
+
+            // Set per server instance, so the override in HttpService does not apply here.
+            override fun useGzipWhenAccepted(r: Response): Boolean = false
         }.also {
             nanoHTTPD = it
             it.makeSecure(sslContext.serverSocketFactory, null)

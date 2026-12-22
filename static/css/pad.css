@@ -1,0 +1,12 @@
+.pad-image {
+  display: inline-block;
+  vertical-align: top;
+}
+
+.pad-image img {
+  display: block;
+  max-width: 100%;
+  max-height: 12rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}

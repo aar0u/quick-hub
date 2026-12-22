@@ -38,6 +38,12 @@ object Log {
         i(this::class.simpleName, "LogFile: $logFile")
     }
 
+    @Synchronized
+    fun clear() {
+        logFile.writeText("")
+        mainHandler.post { _webView?.evaluateJavascript("clearLog()", null) }
+    }
+
     /** Last lines of the log file, for a page that was just opened and has nothing on screen. */
     @Synchronized
     fun recentLines(max: Int = MAX_LOG): List<String> {

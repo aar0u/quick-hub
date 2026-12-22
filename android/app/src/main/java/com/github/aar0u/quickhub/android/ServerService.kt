@@ -41,7 +41,11 @@ class ServerService : Service() {
         // ACTION_START from the app, or a null intent when the system restarts the service after killing the process.
         startInForeground()
         acquireLocks()
-        if (!HttpRunner.isServerRunning) startServer()
+        if (!HttpRunner.isServerRunning) {
+            // A restart by the system keeps the log, which may show why the process died.
+            if (intent != null) Log.clear()
+            startServer()
+        }
         return START_STICKY
     }
 

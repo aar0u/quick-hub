@@ -6,6 +6,7 @@
     <title>Image Gallery</title>
     <link rel="stylesheet" href="css/common.css">
     <link rel="stylesheet" href="css/gallery.css">
+    <link rel="stylesheet" href="css/lightbox.css">
 </head>
 <body>
     <div class="container">
@@ -21,14 +22,6 @@
         </div>
     </div>
 
-    <!-- Modal for full-size image viewing -->
-    <div id="modal" class="modal">
-        <span class="close">&times;</span>
-        <button class="nav-button prev" id="prevBtn">&#10094;</button>
-        <img class="modal-content" id="modalImg">
-        <button class="nav-button next" id="nextBtn">&#10095;</button>
-    </div>
-
-    <script src="js/gallery.js"></script>
+    <script type="module" src="js/gallery.js"></script>
 </body>
 </html>

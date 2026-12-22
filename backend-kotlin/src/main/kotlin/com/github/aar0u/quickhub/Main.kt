@@ -11,7 +11,7 @@ fun main(args: Array<String>) {
         if (!file.exists()) {
             file.mkdirs()
         }
-        file.absolutePath
+        file.absoluteFile.normalize().path
     } ?: run {
         System.getProperty("user.dir")
     }

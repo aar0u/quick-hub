@@ -4,71 +4,30 @@ import com.github.aar0u.quickhub.model.ApiResponse
 import com.github.aar0u.quickhub.service.Loggable
 import fi.iki.elonen.NanoHTTPD.IHTTPSession
 import fi.iki.elonen.NanoHTTPD.Response
-import fi.iki.elonen.NanoHTTPD.newFixedLengthResponse
-import java.time.LocalDateTime
 
 class TextController : Loggable, ControllerBase() {
-    private val history: MutableList<Map<String, String>> =
-        mutableListOf(
-            mapOf(
-                "timestamp" to LocalDateTime.now().toString(),
-                "text" to "Started",
-            ),
-        )
+    // Requests run on separate threads, so every access locks it.
+    private val history = mutableListOf(historyEntry("Started"))
 
-    fun handleTextList(): Response {
-        val response =
-            ApiResponse(
-                status = "success",
-                message = "Load successfully",
-                data = history,
-            )
-        return newFixedLengthResponse(
-            Response.Status.OK,
-            MIME_JSON,
-            gson.toJson(response),
-        )
-    }
+    private fun historyEntry(text: String): Map<String, Any> =
+        mapOf("timestamp" to System.currentTimeMillis(), "text" to text)
+
+    fun handleTextList(): Response =
+        jsonResponse(ApiResponse("success", "Load successfully", synchronized(history) { history.toList() }))
 
     fun handleTextAdd(session: IHTTPSession): Response {
         val jsonObject = parseJsonBody(session)
         val text = jsonObject["text"] ?: ""
 
-        if (text.length > 512 * 1024) {
-            return newFixedLengthResponse(
-                Response.Status.BAD_REQUEST,
-                MIME_JSON,
-                gson.toJson(
-                    ApiResponse(
-                        status = "failed",
-                        message = "Field text is too long",
-                    ),
-                ),
-            )
+        if (text.isBlank()) return jsonResponse(ApiResponse("failed", "Field text is required"))
+        if (text.length > 512 * 1024) return jsonResponse(ApiResponse("failed", "Field text is too long"))
+
+        // Pad often carries passwords and codes, and the Android log is kept in a file that /log serves.
+        log.info("Saved: ${text.length} chars")
+
+        synchronized(history) {
+            if (history.last()["text"] != text) history.add(historyEntry(text))
         }
-
-        log.info(
-            """
-            Saved:
-            $text
-            """.trimIndent(),
-        )
-
-        history.add(
-            mapOf(
-                "timestamp" to LocalDateTime.now().toString(),
-                "text" to text,
-            ),
-        )
-        val response =
-            ApiResponse(
-                status = "success",
-                message = "Saved successfully",
-            )
-        return newFixedLengthResponse(
-            Response.Status.OK,
-            MIME_JSON,
-            gson.toJson(response),
-        )
+        return jsonResponse(ApiResponse("success", "Saved successfully"))
     }
 }
